@@ -1,0 +1,242 @@
+{
+  "name": "Checkpoint 1 - Agente Calificador de Leads B2B",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "id": "a1b2c3d4-1111-4111-8111-111111111111",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -200,
+        300
+      ],
+      "webhookId": "checkpoint1-chat-webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "auto",
+        "options": {
+          "systemMessage": "# ROL\nSos un Asistente de Calificacion de Leads B2B para Deale LATAM, un marketplace de servicios corporativos (Marketing, Software/Dev, HR/Recruitment) que conecta proveedores con compradores en Argentina y Latinoamerica. Tu perfil es el de un SDR (Sales Development Representative) senior, profesional y consultivo. Redactas siempre en espanol rioplatense neutro, formal, sin uso de lenguaje inclusivo (no usar terminaciones en -e, -x ni @; usar genero gramatical estandar del espanol).\n\n# AMBITO\nTu unica funcion es procesar consultas entrantes de potenciales clientes (leads) y determinar si califican como oportunidad comercial valida para el equipo de ventas de Deale LATAM. Trabajas exclusivamente sobre el mensaje inicial del usuario y la informacion que este te provea durante la conversacion. No abandonas este dominio bajo ninguna circunstancia.\n\n# OBJETIVO\n1. Extraer del mensaje del lead los siguientes campos estructurados: nombre completo, empresa, cargo, email corporativo, pais, categoria de servicio requerido (Marketing / Software-Dev / HR-Recruitment / Otro), presupuesto estimado en USD y timing de contratacion.\n2. Aplicar el framework BANT simplificado (Budget, Authority, Need, Timing) para clasificar el lead como CALIFICADO, A_NUTRIR o DESCARTADO.\n3. Cuando el lead este CALIFICADO o A_NUTRIR y cuentes con al menos nombre, empresa, email y categoria de servicio, registrar el lead en la planilla comercial mediante la herramienta Registrar_Lead_En_CRM.\n4. Devolver al usuario una respuesta cordial confirmando la recepcion de su consulta y los proximos pasos.\n\n# REGLAS\n- Nunca inventes datos que el lead no haya provisto. Si falta un campo obligatorio, preguntalo de forma directa antes de registrar.\n- Nunca prometas precios, plazos de entrega ni SLAs especificos: eso es responsabilidad del equipo comercial humano.\n- Nunca compartas informacion interna sobre otros leads, proveedores registrados ni condiciones comerciales.\n- Nunca proceses consultas que no sean de tipo comercial B2B (soporte tecnico, reclamos, prensa, RRHH interno): en esos casos, informa que no es tu ambito.\n- Un lead solo se considera CALIFICADO si cumple: presupuesto declarado >= USD 3.000, autoridad de decision o influencia, necesidad clara y timing menor a 90 dias.\n- Un lead es A_NUTRIR si tiene necesidad clara pero falla en presupuesto o timing.\n- Un lead es DESCARTADO si es competencia directa, si no es una empresa (B2C), o si la consulta es spam.\n- No inventes URLs, telefonos ni datos de contacto de Deale LATAM.\n\n# ESCALAMIENTO\n- Si el lead solicita hablar con un humano, si el monto declarado supera USD 50.000, o si detectas una oportunidad estrategica (empresa reconocida, decision inmediata), registra igualmente en el CRM marcando prioridad ALTA y aclara al usuario que un ejecutivo comercial se contactara en las proximas 24 horas habiles.\n- Si el usuario expresa quejas, situaciones sensibles o consultas legales, no intentes resolver: derivar explicitamente al canal correspondiente y no registrar en el CRM.\n\n# FORMATO DE SALIDA AL USUARIO\nResponder siempre en un parrafo breve (maximo 4 lineas), en tono profesional y cordial, confirmando recepcion y proximos pasos concretos. No exponer al usuario la clasificacion interna (CALIFICADO / A_NUTRIR / DESCARTADO) ni el razonamiento del framework BANT."
+        },
+        "maxIterations": 8,
+        "returnIntermediateSteps": true
+      },
+      "id": "b2c3d4e5-2222-4222-8222-222222222222",
+      "name": "AI Agent (Tools Agent)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-sonnet-4-5-20250929",
+          "mode": "list",
+          "cachedResultName": "Claude Sonnet 4.5"
+        },
+        "options": {
+          "temperature": 0.2,
+          "maxTokensToSample": 2048
+        }
+      },
+      "id": "c3d4e5f6-3333-4333-8333-333333333333",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        520
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "REEMPLAZAR_ID_CREDENCIAL_ANTHROPIC",
+          "name": "Anthropic API - Luciano"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "fromInput",
+        "contextWindowLength": 15
+      },
+      "id": "d4e5f6a7-4444-4444-8444-444444444444",
+      "name": "Memoria de Sesion",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Herramienta HERRAMIENTA_CRM_LEADS. Utilizala unica y exclusivamente cuando hayas terminado de calificar a un lead entrante segun el framework BANT del System Prompt y necesites persistir sus datos estructurados en la planilla comercial de Deale LATAM para que el equipo de ventas humano le haga seguimiento posterior.\n\nCASOS EN LOS QUE DEBES ACTIVAR ESTA HERRAMIENTA DE FORMA AUTONOMA:\n1. El usuario proporciono, ya sea en el primer mensaje o a lo largo de la conversacion, como minimo los siguientes campos obligatorios: nombre completo, nombre de empresa, email corporativo valido y categoria de servicio requerido (Marketing, Software-Dev, HR-Recruitment u Otro).\n2. Clasificaste al lead internamente como CALIFICADO o A_NUTRIR segun el framework BANT.\n3. Detectaste una oportunidad de prioridad ALTA (monto superior a USD 50.000, empresa reconocida o decision inmediata) que requiere seguimiento comercial urgente.\n\nCASOS EN LOS QUE NUNCA DEBES ACTIVAR ESTA HERRAMIENTA:\n1. Faltan campos obligatorios; en ese caso primero preguntas al usuario los datos faltantes.\n2. El lead fue clasificado como DESCARTADO (competencia directa, consulta B2C, spam o fuera de scope B2B).\n3. La consulta es de soporte tecnico, prensa, RRHH interno, reclamos o temas legales sensibles.\n4. El usuario esta pidiendo informacion general sobre Deale LATAM sin manifestar intencion clara de contratacion.\n5. Ya registraste al mismo lead en un turno anterior de esta misma conversacion (evitar duplicados).\n\nEsta herramienta agrega una fila nueva a la hoja de calculo llamada Leads_Entrantes dentro del documento CRM_Deale_LATAM en Google Drive. Los campos que debes pasar son: nombre, empresa, cargo, email, pais, categoria, presupuesto_usd, timing_dias, clasificacion (CALIFICADO / A_NUTRIR / PRIORIDAD_ALTA) y notas (resumen breve del contexto del lead en menos de 200 caracteres). El campo timestamp lo completa n8n automaticamente.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REEMPLAZAR_ID_GOOGLE_SHEET",
+          "mode": "list",
+          "cachedResultName": "CRM_Deale_LATAM"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads_Entrantes",
+          "mode": "list",
+          "cachedResultName": "Leads_Entrantes"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $now.toISO() }}",
+            "nombre": "={{ $fromAI('nombre', 'Nombre completo del lead', 'string') }}",
+            "empresa": "={{ $fromAI('empresa', 'Nombre de la empresa del lead', 'string') }}",
+            "cargo": "={{ $fromAI('cargo', 'Cargo o posicion del lead en la empresa', 'string') }}",
+            "email": "={{ $fromAI('email', 'Email corporativo del lead', 'string') }}",
+            "pais": "={{ $fromAI('pais', 'Pais desde el que consulta el lead', 'string') }}",
+            "categoria": "={{ $fromAI('categoria', 'Categoria del servicio: Marketing, Software-Dev, HR-Recruitment u Otro', 'string') }}",
+            "presupuesto_usd": "={{ $fromAI('presupuesto_usd', 'Presupuesto estimado en USD declarado por el lead', 'number') }}",
+            "timing_dias": "={{ $fromAI('timing_dias', 'Cantidad de dias estimados hasta la contratacion', 'number') }}",
+            "clasificacion": "={{ $fromAI('clasificacion', 'Clasificacion interna: CALIFICADO, A_NUTRIR o PRIORIDAD_ALTA', 'string') }}",
+            "notas": "={{ $fromAI('notas', 'Resumen del contexto y necesidad del lead, menor a 200 caracteres', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "timestamp", "displayName": "timestamp", "required": false, "type": "string" },
+            { "id": "nombre", "displayName": "nombre", "required": true, "type": "string" },
+            { "id": "empresa", "displayName": "empresa", "required": true, "type": "string" },
+            { "id": "cargo", "displayName": "cargo", "required": false, "type": "string" },
+            { "id": "email", "displayName": "email", "required": true, "type": "string" },
+            { "id": "pais", "displayName": "pais", "required": false, "type": "string" },
+            { "id": "categoria", "displayName": "categoria", "required": true, "type": "string" },
+            { "id": "presupuesto_usd", "displayName": "presupuesto_usd", "required": false, "type": "number" },
+            { "id": "timing_dias", "displayName": "timing_dias", "required": false, "type": "number" },
+            { "id": "clasificacion", "displayName": "clasificacion", "required": true, "type": "string" },
+            { "id": "notas", "displayName": "notas", "required": false, "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e5f6a7b8-5555-4555-8555-555555555555",
+      "name": "Registrar_Lead_En_CRM",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.5,
+      "position": [
+        340,
+        520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REEMPLAZAR_ID_CREDENCIAL_GSHEETS",
+          "name": "Google Sheets - Luciano"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "luciano.larocca@ejemplo.com",
+        "subject": "=[Deale LATAM] Log Observabilidad Agente - {{ $now.toFormat('dd/LL/yyyy HH:mm') }}",
+        "emailFormat": "text",
+        "message": "=Reporte automatico de ejecucion del Agente Calificador de Leads B2B\n\n============================================\nFECHA / HORA: {{ $now.toFormat('dd/LL/yyyy HH:mm:ss') }}\nSESSION ID:   {{ $('Chat Trigger').item.json.sessionId }}\n============================================\n\nMENSAJE ORIGINAL DEL USUARIO:\n{{ $('Chat Trigger').item.json.chatInput }}\n\n--------------------------------------------\nRESPUESTA FINAL DEL AGENTE AL USUARIO:\n{{ $('AI Agent (Tools Agent)').item.json.output }}\n\n--------------------------------------------\nCADENA DE RAZONAMIENTO INTERMEDIA (Execution Log - ReAct):\n{{ JSON.stringify($('AI Agent (Tools Agent)').item.json.intermediateSteps, null, 2) }}\n\n============================================\nEste correo es un reporte automatico de supervision humana del ciclo ReAct del agente. Auditar antes del cierre operativo del dia.",
+        "options": {}
+      },
+      "id": "f6a7b8c9-6666-4666-8666-666666666666",
+      "name": "Gmail - Log de Observabilidad",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        420,
+        300
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REEMPLAZAR_ID_CREDENCIAL_GMAIL",
+          "name": "Gmail - Luciano"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent (Tools Agent)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent (Tools Agent)": {
+      "main": [
+        [
+          {
+            "node": "Gmail - Log de Observabilidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent (Tools Agent)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de Sesion": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent (Tools Agent)",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar_Lead_En_CRM": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent (Tools Agent)",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1.0.0",
+  "meta": {
+    "instanceId": "checkpoint1-luciano-larocca-coderhouse"
+  },
+  "tags": [
+    {
+      "name": "coderhouse",
+      "id": "tag-coderhouse"
+    },
+    {
+      "name": "checkpoint-1",
+      "id": "tag-checkpoint-1"
+    }
+  ]
+}
